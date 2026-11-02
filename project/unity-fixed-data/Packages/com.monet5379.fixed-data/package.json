@@ -1,0 +1,14 @@
+{
+  "name": "com.monet5379.fixed-data",
+  "version": "0.0.1",
+  "displayName": "Fixed Data",
+  "description": "게임 고정 데이터(밸런스·설정 등)용 Unity 패키지",
+  "unity": "6000.3",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  },
+  "author": {
+    "name": "monet5379",
+    "email": "monet5379@gmail.com"
+  }
+}
