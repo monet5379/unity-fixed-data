@@ -50,7 +50,7 @@ unity-fixed-data/
 ## 이 repo만의 메모
 
 - 네임스페이스: `FixedData`
-- 의존: Unity 기본 모듈만 (추가 시 패키지 `package.json` + README)
+- 의존: Unity 기본 모듈 + `com.unity.nuget.newtonsoft-json` (`package.json` · README와 맞출 것)
 - 불변조건·Out of scope: [README.md](README.md)
 
 ### 커밋 (이 repo)

@@ -8,6 +8,11 @@ namespace FixedData.Json
 {
     public sealed partial class JsonDataManager
     {
+        private static readonly JsonSerializerSettings DeserializeSettings = new JsonSerializerSettings
+        {
+            ContractResolver = new PrivateSetterContractResolver(),
+        };
+
         private readonly List<ISheetLoad> _loads = new();
         private readonly Dictionary<Type, IRowStore> _stores = new();
         private readonly HashSet<string> _sheetFileNames = new();
@@ -46,20 +51,16 @@ namespace FixedData.Json
             _loads.Add(new SheetLoad<TKey, TRow>(ToFileName(sheetName), store.Add));
         }
 
-        public void Load(IJsonSheetSource source)
+        public bool Load(IJsonSheetSource source)
         {
             if (source == null)
             {
-                Debug.LogError("[JsonDataManager] IJsonSheetSource 가 없습니다.");
-                return;
+                FixedDataLog.ErrorJson("IJsonSheetSource 가 없습니다.");
+                return false;
             }
 
+            bool ok = true;
             ClearRows();
-
-            JsonSerializerSettings deserializeSettings = new JsonSerializerSettings
-            {
-                ContractResolver = new PrivateSetterContractResolver(),
-            };
 
             for (int i = 0; i < _loads.Count; i++)
             {
@@ -68,28 +69,39 @@ namespace FixedData.Json
                 {
                     if (!source.TryGetJson(load.FileName, out string json))
                     {
-                        Debug.LogError($"[JsonDataManager] 시트를 찾지 못했습니다. {load.FileName}");
+                        FixedDataLog.ErrorJson($"시트를 찾지 못했습니다. {load.FileName}");
+                        ok = false;
                         continue;
                     }
 
                     if (string.IsNullOrEmpty(json))
                     {
-                        Debug.LogError($"[JsonDataManager] 시트 내용이 비어 있습니다. {load.FileName}");
+                        FixedDataLog.ErrorJson($"시트 내용이 비어 있습니다. {load.FileName}");
+                        ok = false;
                         continue;
                     }
 
-                    load.Parse(json, deserializeSettings);
+                    if (!load.Parse(json, DeserializeSettings))
+                    {
+                        ok = false;
+                    }
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError($"[JsonDataManager] 시트를 읽지 못했습니다. {load.FileName}\n{e}");
+                    FixedDataLog.ErrorJson($"시트를 읽지 못했습니다. {load.FileName}\n{e}");
+                    ok = false;
                 }
             }
 
             foreach (IRowStore store in _stores.Values)
             {
-                store.OnLoad();
+                if (!store.OnLoad())
+                {
+                    ok = false;
+                }
             }
+
+            return ok;
         }
 
         public void Clear()
@@ -110,7 +122,7 @@ namespace FixedData.Json
                 return unique.TryGet(key, out row);
             }
 
-            LogLookupMismatch(_loggedTryGetMismatch, store, typeof(TRow), multi: false);
+            FixedDataLog.LogJsonLookupMismatch(_loggedTryGetMismatch, typeof(TRow), store.IsMulti, requestMulti: false, store.KeyType);
             return false;
         }
 
@@ -127,7 +139,7 @@ namespace FixedData.Json
                 return multi.TryGetAll(key, out rows);
             }
 
-            LogLookupMismatch(_loggedTryGetAllMismatch, store, typeof(TRow), multi: true);
+            FixedDataLog.LogJsonLookupMismatch(_loggedTryGetAllMismatch, typeof(TRow), store.IsMulti, requestMulti: true, store.KeyType);
             return false;
         }
 
@@ -163,14 +175,14 @@ namespace FixedData.Json
         {
             if (string.IsNullOrEmpty(sheetName))
             {
-                Debug.LogError("[JsonDataManager] 시트 이름이 비어 있습니다.");
+                FixedDataLog.ErrorJson("시트 이름이 비어 있습니다.");
                 return false;
             }
 
             string fileName = ToFileName(sheetName);
             if (!_sheetFileNames.Add(fileName))
             {
-                Debug.LogError($"[JsonDataManager] 시트({fileName})가 이미 등록되어 있습니다.");
+                FixedDataLog.ErrorJson($"시트({fileName})가 이미 등록되어 있습니다.");
                 return false;
             }
 
@@ -191,7 +203,7 @@ namespace FixedData.Json
                     return unique;
                 }
 
-                LogStoreConflict(existing, typeof(TRow), typeof(TKey), expectMulti: false, sheetName);
+                FixedDataLog.LogJsonStoreConflict(typeof(TRow), existing.KeyType, typeof(TKey), existing.IsMulti, expectMulti: false, sheetName);
                 RejectSheet(sheetName);
                 return null;
             }
@@ -210,7 +222,7 @@ namespace FixedData.Json
                     return multi;
                 }
 
-                LogStoreConflict(existing, typeof(TRow), typeof(TKey), expectMulti: true, sheetName);
+                FixedDataLog.LogJsonStoreConflict(typeof(TRow), existing.KeyType, typeof(TKey), existing.IsMulti, expectMulti: true, sheetName);
                 RejectSheet(sheetName);
                 return null;
             }
@@ -218,40 +230,6 @@ namespace FixedData.Json
             MultiRowStore<TKey, TRow> created = new MultiRowStore<TKey, TRow>();
             _stores.Add(typeof(TRow), created);
             return created;
-        }
-
-        private static void LogStoreConflict(IRowStore existing, Type rowType, Type keyType, bool expectMulti, string sheetName)
-        {
-            if (existing.KeyType != keyType)
-            {
-                Debug.LogError($"[JsonDataManager] {rowType.Name} 은 키 타입 {existing.KeyType.Name} 으로 등록되어 있습니다. 시트: {sheetName}");
-                return;
-            }
-
-            if (existing.IsMulti != expectMulti)
-            {
-                string kind = existing.IsMulti ? "다중 행" : "단일 행";
-                Debug.LogError($"[JsonDataManager] {rowType.Name} 은 {kind}으로 등록되어 있습니다. 시트: {sheetName}");
-            }
-        }
-
-        private static void LogLookupMismatch(HashSet<Type> logged, IRowStore store, Type rowType, bool multi)
-        {
-            if (!logged.Add(rowType))
-            {
-                return;
-            }
-
-            if (store.IsMulti != multi)
-            {
-                string message = store.IsMulti
-                    ? $"[JsonDataManager] {rowType.Name} 은 다중 행 시트입니다. TryGetAll 을 사용합니다."
-                    : $"[JsonDataManager] {rowType.Name} 은 단일 행 시트입니다. TryGet 을 사용합니다.";
-                Debug.LogError(message);
-                return;
-            }
-
-            Debug.LogError($"[JsonDataManager] {rowType.Name} 의 키 타입은 {store.KeyType.Name} 입니다.");
         }
 
         private static string ToFileName(string sheetName)

@@ -18,7 +18,7 @@ namespace FixedData.Json
 
             void Clear();
 
-            void OnLoad();
+            bool OnLoad();
 
             T[] CopyValues<T>();
         }
@@ -27,14 +27,14 @@ namespace FixedData.Json
         {
             string FileName { get; }
 
-            void Parse(string json, JsonSerializerSettings settings);
+            bool Parse(string json, JsonSerializerSettings settings);
         }
 
         private sealed class SheetLoad<TKey, TRow> : ISheetLoad where TRow : IData<TKey>
         {
-            private readonly Action<TRow, string> _add;
+            private readonly Func<TRow, string, bool> _add;
 
-            public SheetLoad(string fileName, Action<TRow, string> add)
+            public SheetLoad(string fileName, Func<TRow, string, bool> add)
             {
                 FileName = fileName;
                 _add = add;
@@ -42,7 +42,7 @@ namespace FixedData.Json
 
             public string FileName { get; }
 
-            public void Parse(string json, JsonSerializerSettings settings)
+            public bool Parse(string json, JsonSerializerSettings settings)
             {
                 List<TRow> dataList;
                 try
@@ -51,16 +51,22 @@ namespace FixedData.Json
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError(typeof(TRow) + ", Json 파일의 역직렬화 작업 중 에러가 나타났습니다.\n" + e);
-                    return;
+                    FixedDataLog.RowProcessingError(typeof(TRow), "Json 파일의 역직렬화 작업 중 에러가 나타났습니다.\n" + e);
+                    return false;
                 }
 
-                if (dataList == null || dataList.Count == 0)
+                if (dataList == null)
                 {
-                    Debug.LogError(typeof(TRow) + ", Json 파일을 역직렬화할 수 없습니다. 시트: " + FileName);
-                    return;
+                    FixedDataLog.RowProcessingError(typeof(TRow), "Json 파일을 역직렬화할 수 없습니다. 시트: " + FileName);
+                    return false;
                 }
 
+                if (dataList.Count == 0)
+                {
+                    return true;
+                }
+
+                bool ok = true;
                 for (int i = 0; i < dataList.Count; i++)
                 {
                     TRow row = dataList[i];
@@ -72,13 +78,19 @@ namespace FixedData.Json
                     try
                     {
                         row.ParseData();
-                        _add(row, FileName);
+                        if (!_add(row, FileName))
+                        {
+                            ok = false;
+                        }
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError(typeof(TRow) + ", 행 처리 중 에러가 나타났습니다. 시트: " + FileName + "\n" + e);
+                        FixedDataLog.RowProcessingError(typeof(TRow), "행 처리 중 에러가 나타났습니다. 시트: " + FileName + "\n" + e);
+                        ok = false;
                     }
                 }
+
+                return ok;
             }
         }
 
@@ -92,22 +104,23 @@ namespace FixedData.Json
 
             public int Count => _rows.Count;
 
-            public void Add(TRow row, string sheetName)
+            public bool Add(TRow row, string sheetName)
             {
                 TKey key = row.GetKey();
                 if (key is null)
                 {
-                    Debug.LogError($"[JsonDataManager] 키가 없습니다. 시트: {sheetName}");
-                    return;
+                    FixedDataLog.ErrorJson($"키가 없습니다. 시트: {sheetName}");
+                    return false;
                 }
 
                 if (_rows.ContainsKey(key))
                 {
                     Debug.LogError(key + ", 같은 키를 가진 데이터가 이미 존재합니다. 시트: " + sheetName);
-                    return;
+                    return false;
                 }
 
                 _rows.Add(key, row);
+                return true;
             }
 
             public bool TryGet(TKey key, out TRow row)
@@ -126,8 +139,9 @@ namespace FixedData.Json
                 _rows.Clear();
             }
 
-            public void OnLoad()
+            public bool OnLoad()
             {
+                bool ok = true;
                 foreach (TRow row in _rows.Values)
                 {
                     try
@@ -136,9 +150,12 @@ namespace FixedData.Json
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError(typeof(TRow) + ", OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        FixedDataLog.RowProcessingError(typeof(TRow), "OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        ok = false;
                     }
                 }
+
+                return ok;
             }
 
             public T[] CopyValues<T>()
@@ -165,16 +182,17 @@ namespace FixedData.Json
 
             public int Count => _rows.Count;
 
-            public void Add(TRow row, string sheetName)
+            public bool Add(TRow row, string sheetName)
             {
                 TKey key = row.GetKey();
                 if (key is null)
                 {
-                    Debug.LogError($"[JsonDataManager] 키가 없습니다. 시트: {sheetName}");
-                    return;
+                    FixedDataLog.ErrorJson($"키가 없습니다. 시트: {sheetName}");
+                    return false;
                 }
 
                 _rows.Add(key, row);
+                return true;
             }
 
             public bool TryGetAll(TKey key, out TRow[] rows)
@@ -194,8 +212,9 @@ namespace FixedData.Json
                 _rows.Clear();
             }
 
-            public void OnLoad()
+            public bool OnLoad()
             {
+                bool ok = true;
                 _rows.ForEach(row =>
                 {
                     try
@@ -204,16 +223,23 @@ namespace FixedData.Json
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError(typeof(TRow) + ", OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        FixedDataLog.RowProcessingError(typeof(TRow), "OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        ok = false;
                     }
                 });
+                return ok;
             }
 
             public T[] CopyValues<T>()
             {
-                List<T> copy = new List<T>(_rows.Count);
-                _rows.ForEach(row => copy.Add((T)(object)row));
-                return copy.ToArray();
+                T[] copy = new T[_rows.Count];
+                int index = 0;
+                _rows.ForEach(row =>
+                {
+                    copy[index] = (T)(object)row;
+                    index++;
+                });
+                return copy;
             }
         }
     }

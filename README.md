@@ -30,6 +30,8 @@ https://github.com/monet5379/unity-fixed-data.git?path=/project/unity-fixed-data
 - **설치 단위는 UPM 패키지 하나** — `com.monet5379.fixed-data` (`Packages/` 임베디드 또는 Git URL `path=`).
 - **Demo는 계약 밖** — `Assets/Demo`는 개발·재생용이며 소비 프로젝트 필수 경로가 아니다.
 - **행·에셋 타입은 소비 프로젝트 소유** — 패키지는 `IData<TKey>` JSON 시트와 `IScriptableAsset<TKey>` 스크립터블 카탈로그를 키로 저장한다. `StringData`·`BuffAsset` 같은 스키마·게임 조건은 패키지에 두지 않는다.
+- **`Load`는 오류를 기록하면 `false`를 반환한다** — 해당 `Load` 호출에서 `Debug.LogError`를 한 번이라도 남기면 `false`이다. 성공·허용된 빈 시트만이면 `true`이다.
+- **`OnLoadData`는 여러 번 호출돼도 안전해야 한다** — 재로드, Domain Reload 끔 등으로 같은 행·에셋에 대해 반복 호출될 수 있다.
 
 ## 이 패키지가 아닌 것
 

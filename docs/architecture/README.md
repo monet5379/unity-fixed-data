@@ -20,4 +20,5 @@ Fixed Data **현재 구조** Architecture 허브이다. 코드와 어긋나면 *
 | | 경로 |
 | --- | --- |
 | UPM 본체 | `project/unity-fixed-data/Packages/com.monet5379.fixed-data/` |
+| EditMode 테스트 | `project/unity-fixed-data/Packages/com.monet5379.fixed-data/Tests/Editor/` |
 | Demo (비설치) | `project/unity-fixed-data/Assets/Demo/` |

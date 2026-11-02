@@ -1,6 +1,6 @@
 {
   "name": "com.monet5379.fixed-data",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "displayName": "Fixed Data",
   "description": "게임 고정 데이터(밸런스·설정 등)용 Unity 패키지",
   "unity": "6000.3",

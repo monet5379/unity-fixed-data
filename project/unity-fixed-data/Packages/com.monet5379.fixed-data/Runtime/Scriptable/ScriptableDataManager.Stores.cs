@@ -9,8 +9,6 @@ namespace FixedData.Scriptable
     {
         private interface IKeyedAssetStore
         {
-            Type AssetType { get; }
-
             Type KeyType { get; }
 
             bool IsMulti { get; }
@@ -19,18 +17,16 @@ namespace FixedData.Scriptable
 
             void Clear();
 
-            void OnLoad();
+            bool OnLoad();
 
             T[] CopyValues<T>();
         }
 
         private interface ISingleAssetStore
         {
-            Type AssetType { get; }
-
             void Clear();
 
-            void OnLoad();
+            bool OnLoad();
 
             bool TryGet<T>(out T asset) where T : ScriptableObject;
         }
@@ -39,14 +35,14 @@ namespace FixedData.Scriptable
         {
             string GroupName { get; }
 
-            void Load(IScriptableAssetSource source);
+            bool Load(IScriptableAssetSource source);
         }
 
         private sealed class AssetLoad<TKey, TAsset> : IAssetLoad where TAsset : ScriptableObject, IScriptableAsset<TKey>
         {
-            private readonly Action<TAsset, string> _add;
+            private readonly Func<TAsset, string, bool> _add;
 
-            public AssetLoad(string groupName, Action<TAsset, string> add)
+            public AssetLoad(string groupName, Func<TAsset, string, bool> add)
             {
                 GroupName = groupName;
                 _add = add;
@@ -54,20 +50,21 @@ namespace FixedData.Scriptable
 
             public string GroupName { get; }
 
-            public void Load(IScriptableAssetSource source)
+            public bool Load(IScriptableAssetSource source)
             {
                 if (!source.TryGetAssets(GroupName, out TAsset[] assets))
                 {
-                    Debug.LogError($"[ScriptableDataManager] 그룹을 찾지 못했습니다. {GroupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"그룹을 찾지 못했습니다. {GroupName}");
+                    return false;
                 }
 
                 if (assets == null || assets.Length == 0)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 그룹에 에셋이 없습니다. {GroupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"그룹에 에셋이 없습니다. {GroupName}");
+                    return false;
                 }
 
+                bool ok = true;
                 int alive = 0;
                 for (int i = 0; i < assets.Length; i++)
                 {
@@ -80,26 +77,33 @@ namespace FixedData.Scriptable
                     alive++;
                     try
                     {
-                        _add(asset, GroupName);
+                        if (!_add(asset, GroupName))
+                        {
+                            ok = false;
+                        }
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError(typeof(TAsset) + ", 에셋 등록 중 에러가 나타났습니다. 그룹: " + GroupName + "\n" + e);
+                        FixedDataLog.RowProcessingError(typeof(TAsset), "에셋 등록 중 에러가 나타났습니다. 그룹: " + GroupName + "\n" + e);
+                        ok = false;
                     }
                 }
 
                 if (alive == 0)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 그룹에 에셋이 없습니다. {GroupName}");
+                    FixedDataLog.ErrorScriptable($"그룹에 에셋이 없습니다. {GroupName}");
+                    return false;
                 }
+
+                return ok;
             }
         }
 
         private sealed class SingleAssetLoad<TAsset> : IAssetLoad where TAsset : ScriptableObject, IScriptableCatalogAsset
         {
-            private readonly Action<TAsset, string> _set;
+            private readonly Func<TAsset, string, bool> _set;
 
-            public SingleAssetLoad(string groupName, Action<TAsset, string> set)
+            public SingleAssetLoad(string groupName, Func<TAsset, string, bool> set)
             {
                 GroupName = groupName;
                 _set = set;
@@ -107,18 +111,18 @@ namespace FixedData.Scriptable
 
             public string GroupName { get; }
 
-            public void Load(IScriptableAssetSource source)
+            public bool Load(IScriptableAssetSource source)
             {
                 if (!source.TryGetAssets(GroupName, out TAsset[] assets))
                 {
-                    Debug.LogError($"[ScriptableDataManager] 그룹을 찾지 못했습니다. {GroupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"그룹을 찾지 못했습니다. {GroupName}");
+                    return false;
                 }
 
                 if (assets == null || assets.Length == 0)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 그룹에 에셋이 없습니다. {GroupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"그룹에 에셋이 없습니다. {GroupName}");
+                    return false;
                 }
 
                 TAsset chosen = null;
@@ -140,23 +144,31 @@ namespace FixedData.Scriptable
 
                 if (chosen == null)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 그룹에 에셋이 없습니다. {GroupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"그룹에 에셋이 없습니다. {GroupName}");
+                    return false;
                 }
 
+                bool ok = true;
                 if (alive > 1)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 단일 에셋 그룹에 여러 에셋이 있습니다. 첫 번째만 사용합니다. {GroupName}");
+                    FixedDataLog.ErrorScriptable($"단일 에셋 그룹에 여러 에셋이 있습니다. 첫 번째만 사용합니다. {GroupName}");
+                    ok = false;
                 }
 
                 try
                 {
-                    _set(chosen, GroupName);
+                    if (!_set(chosen, GroupName))
+                    {
+                        ok = false;
+                    }
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError(typeof(TAsset) + ", 에셋 등록 중 에러가 나타났습니다. 그룹: " + GroupName + "\n" + e);
+                    FixedDataLog.RowProcessingError(typeof(TAsset), "에셋 등록 중 에러가 나타났습니다. 그룹: " + GroupName + "\n" + e);
+                    ok = false;
                 }
+
+                return ok;
             }
         }
 
@@ -164,30 +176,29 @@ namespace FixedData.Scriptable
         {
             private readonly Dictionary<TKey, TAsset> _assets = new();
 
-            public Type AssetType => typeof(TAsset);
-
             public Type KeyType => typeof(TKey);
 
             public bool IsMulti => false;
 
             public int Count => CountAlive(_assets.Values);
 
-            public void Add(TAsset asset, string groupName)
+            public bool Add(TAsset asset, string groupName)
             {
                 TKey key = asset.GetKey();
                 if (key is null)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 키가 없습니다. 그룹: {groupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"키가 없습니다. 그룹: {groupName}");
+                    return false;
                 }
 
                 if (_assets.ContainsKey(key))
                 {
                     Debug.LogError(key + ", 같은 키를 가진 에셋이 이미 존재합니다. 그룹: " + groupName);
-                    return;
+                    return false;
                 }
 
                 _assets.Add(key, asset);
+                return true;
             }
 
             public bool TryGet(TKey key, out TAsset asset)
@@ -206,8 +217,9 @@ namespace FixedData.Scriptable
                 _assets.Clear();
             }
 
-            public void OnLoad()
+            public bool OnLoad()
             {
+                bool ok = true;
                 foreach (TAsset asset in _assets.Values)
                 {
                     if (asset == null)
@@ -221,14 +233,19 @@ namespace FixedData.Scriptable
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError(typeof(TAsset) + ", OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        FixedDataLog.RowProcessingError(typeof(TAsset), "OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        ok = false;
                     }
                 }
+
+                return ok;
             }
 
             public T[] CopyValues<T>()
             {
-                List<T> copy = new List<T>(_assets.Count);
+                int alive = CountAlive(_assets.Values);
+                T[] copy = new T[alive];
+                int index = 0;
                 foreach (TAsset asset in _assets.Values)
                 {
                     if (asset == null)
@@ -236,18 +253,17 @@ namespace FixedData.Scriptable
                         continue;
                     }
 
-                    copy.Add((T)(object)asset);
+                    copy[index] = (T)(object)asset;
+                    index++;
                 }
 
-                return copy.ToArray();
+                return copy;
             }
         }
 
         private sealed class MultiAssetStore<TKey, TAsset> : IKeyedAssetStore where TAsset : ScriptableObject, IScriptableAsset<TKey>
         {
             private readonly ListMultiMap<TKey, TAsset> _assets = new();
-
-            public Type AssetType => typeof(TAsset);
 
             public Type KeyType => typeof(TKey);
 
@@ -269,16 +285,17 @@ namespace FixedData.Scriptable
                 }
             }
 
-            public void Add(TAsset asset, string groupName)
+            public bool Add(TAsset asset, string groupName)
             {
                 TKey key = asset.GetKey();
                 if (key is null)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 키가 없습니다. 그룹: {groupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"키가 없습니다. 그룹: {groupName}");
+                    return false;
                 }
 
                 _assets.Add(key, asset);
+                return true;
             }
 
             public bool TryGetAll(TKey key, out TAsset[] assets)
@@ -289,21 +306,31 @@ namespace FixedData.Scriptable
                     return false;
                 }
 
-                List<TAsset> alive = new List<TAsset>(list.Count);
+                int aliveCount = 0;
                 for (int i = 0; i < list.Count; i++)
                 {
                     if (list[i] != null)
                     {
-                        alive.Add(list[i]);
+                        aliveCount++;
                     }
                 }
 
-                if (alive.Count == 0)
+                if (aliveCount == 0)
                 {
                     return false;
                 }
 
-                assets = alive.ToArray();
+                assets = new TAsset[aliveCount];
+                int index = 0;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i] != null)
+                    {
+                        assets[index] = list[i];
+                        index++;
+                    }
+                }
+
                 return true;
             }
 
@@ -312,8 +339,9 @@ namespace FixedData.Scriptable
                 _assets.Clear();
             }
 
-            public void OnLoad()
+            public bool OnLoad()
             {
+                bool ok = true;
                 _assets.ForEach(asset =>
                 {
                     if (asset == null)
@@ -327,22 +355,29 @@ namespace FixedData.Scriptable
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError(typeof(TAsset) + ", OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        FixedDataLog.RowProcessingError(typeof(TAsset), "OnLoadData 중 에러가 나타났습니다.\n" + e);
+                        ok = false;
                     }
                 });
+                return ok;
             }
 
             public T[] CopyValues<T>()
             {
-                List<T> copy = new List<T>();
+                int alive = Count;
+                T[] copy = new T[alive];
+                int index = 0;
                 _assets.ForEach(asset =>
                 {
-                    if (asset != null)
+                    if (asset == null)
                     {
-                        copy.Add((T)(object)asset);
+                        return;
                     }
+
+                    copy[index] = (T)(object)asset;
+                    index++;
                 });
-                return copy.ToArray();
+                return copy;
             }
         }
 
@@ -365,17 +400,16 @@ namespace FixedData.Scriptable
         {
             private TAsset _asset;
 
-            public Type AssetType => typeof(TAsset);
-
-            public void Set(TAsset asset, string groupName)
+            public bool Set(TAsset asset, string groupName)
             {
                 if (_asset != null)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 단일 에셋이 이미 등록되어 있습니다. {typeof(TAsset).Name}, 그룹: {groupName}");
-                    return;
+                    FixedDataLog.ErrorScriptable($"단일 에셋이 이미 등록되어 있습니다. {typeof(TAsset).Name}, 그룹: {groupName}");
+                    return false;
                 }
 
                 _asset = asset;
+                return true;
             }
 
             public void Clear()
@@ -383,20 +417,22 @@ namespace FixedData.Scriptable
                 _asset = null;
             }
 
-            public void OnLoad()
+            public bool OnLoad()
             {
                 if (_asset == null)
                 {
-                    return;
+                    return true;
                 }
 
                 try
                 {
                     _asset.OnLoadData();
+                    return true;
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError(typeof(TAsset) + ", OnLoadData 중 에러가 나타났습니다.\n" + e);
+                    FixedDataLog.RowProcessingError(typeof(TAsset), "OnLoadData 중 에러가 나타났습니다.\n" + e);
+                    return false;
                 }
             }
 

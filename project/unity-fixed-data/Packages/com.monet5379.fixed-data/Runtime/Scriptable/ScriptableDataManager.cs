@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using FixedData;
 
 namespace FixedData.Scriptable
 {
@@ -24,7 +25,7 @@ namespace FixedData.Scriptable
 
             if (_singleStores.ContainsKey(typeof(TAsset)))
             {
-                Debug.LogError($"[ScriptableDataManager] {typeof(TAsset).Name} 은 단일 에셋으로 등록되어 있습니다. 그룹: {groupName}");
+                FixedDataLog.ErrorScriptable($"{typeof(TAsset).Name} 은 단일 에셋으로 등록되어 있습니다. 그룹: {groupName}");
                 RejectGroup(groupName);
                 return;
             }
@@ -48,7 +49,7 @@ namespace FixedData.Scriptable
 
             if (_singleStores.ContainsKey(typeof(TAsset)))
             {
-                Debug.LogError($"[ScriptableDataManager] {typeof(TAsset).Name} 은 단일 에셋으로 등록되어 있습니다. 그룹: {groupName}");
+                FixedDataLog.ErrorScriptable($"{typeof(TAsset).Name} 은 단일 에셋으로 등록되어 있습니다. 그룹: {groupName}");
                 RejectGroup(groupName);
                 return;
             }
@@ -71,7 +72,7 @@ namespace FixedData.Scriptable
 
             if (_keyedStores.ContainsKey(typeof(TAsset)))
             {
-                Debug.LogError($"[ScriptableDataManager] {typeof(TAsset).Name} 은 키 에셋으로 등록되어 있습니다. 그룹: {groupName}");
+                FixedDataLog.ErrorScriptable($"{typeof(TAsset).Name} 은 키 에셋으로 등록되어 있습니다. 그룹: {groupName}");
                 RejectGroup(groupName);
                 return;
             }
@@ -85,14 +86,15 @@ namespace FixedData.Scriptable
             _loads.Add(new SingleAssetLoad<TAsset>(groupName, store.Set));
         }
 
-        public void Load(IScriptableAssetSource source)
+        public bool Load(IScriptableAssetSource source)
         {
             if (source == null)
             {
-                Debug.LogError("[ScriptableDataManager] IScriptableAssetSource 가 없습니다.");
-                return;
+                FixedDataLog.ErrorScriptable("IScriptableAssetSource 가 없습니다.");
+                return false;
             }
 
+            bool ok = true;
             ClearAssets();
 
             for (int i = 0; i < _loads.Count; i++)
@@ -100,23 +102,35 @@ namespace FixedData.Scriptable
                 IAssetLoad load = _loads[i];
                 try
                 {
-                    load.Load(source);
+                    if (!load.Load(source))
+                    {
+                        ok = false;
+                    }
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError($"[ScriptableDataManager] 그룹을 읽지 못했습니다. {load.GroupName}\n{e}");
+                    FixedDataLog.ErrorScriptable($"그룹을 읽지 못했습니다. {load.GroupName}\n{e}");
+                    ok = false;
                 }
             }
 
             foreach (IKeyedAssetStore store in _keyedStores.Values)
             {
-                store.OnLoad();
+                if (!store.OnLoad())
+                {
+                    ok = false;
+                }
             }
 
             foreach (ISingleAssetStore store in _singleStores.Values)
             {
-                store.OnLoad();
+                if (!store.OnLoad())
+                {
+                    ok = false;
+                }
             }
+
+            return ok;
         }
 
         public void Clear()
@@ -138,7 +152,7 @@ namespace FixedData.Scriptable
                 return unique.TryGet(key, out asset);
             }
 
-            LogLookupMismatch(_loggedTryGetMismatch, store, typeof(TAsset), multi: false);
+            FixedDataLog.LogScriptableLookupMismatch(_loggedTryGetMismatch, typeof(TAsset), store.IsMulti, requestMulti: false, store.KeyType);
             return false;
         }
 
@@ -156,7 +170,7 @@ namespace FixedData.Scriptable
                 return multi.TryGetAll(key, out assets);
             }
 
-            LogLookupMismatch(_loggedTryGetAllMismatch, store, typeof(TAsset), multi: true);
+            FixedDataLog.LogScriptableLookupMismatch(_loggedTryGetAllMismatch, typeof(TAsset), store.IsMulti, requestMulti: true, store.KeyType);
             return false;
         }
 
@@ -192,7 +206,7 @@ namespace FixedData.Scriptable
 
             if (_keyedStores.TryGetValue(typeof(TAsset), out IKeyedAssetStore keyed))
             {
-                LogSingleLookupMismatch(_loggedTryGetSingleMismatch, keyed, typeof(TAsset));
+                FixedDataLog.LogScriptableSingleLookupMismatch(_loggedTryGetSingleMismatch, typeof(TAsset), keyed.IsMulti);
             }
 
             return false;
@@ -215,13 +229,13 @@ namespace FixedData.Scriptable
         {
             if (string.IsNullOrEmpty(groupName))
             {
-                Debug.LogError("[ScriptableDataManager] 그룹 이름이 비어 있습니다.");
+                FixedDataLog.ErrorScriptable("그룹 이름이 비어 있습니다.");
                 return false;
             }
 
             if (!_groupNames.Add(groupName))
             {
-                Debug.LogError($"[ScriptableDataManager] 그룹({groupName})이 이미 등록되어 있습니다.");
+                FixedDataLog.ErrorScriptable($"그룹({groupName})이 이미 등록되어 있습니다.");
                 return false;
             }
 
@@ -243,7 +257,7 @@ namespace FixedData.Scriptable
                     return unique;
                 }
 
-                LogStoreConflict(existing, typeof(TAsset), typeof(TKey), expectMulti: false, groupName);
+                FixedDataLog.LogScriptableStoreConflict(typeof(TAsset), existing.KeyType, typeof(TKey), existing.IsMulti, expectMulti: false, groupName);
                 RejectGroup(groupName);
                 return null;
             }
@@ -263,7 +277,7 @@ namespace FixedData.Scriptable
                     return multi;
                 }
 
-                LogStoreConflict(existing, typeof(TAsset), typeof(TKey), expectMulti: true, groupName);
+                FixedDataLog.LogScriptableStoreConflict(typeof(TAsset), existing.KeyType, typeof(TKey), existing.IsMulti, expectMulti: true, groupName);
                 RejectGroup(groupName);
                 return null;
             }
@@ -278,7 +292,7 @@ namespace FixedData.Scriptable
         {
             if (_singleStores.ContainsKey(typeof(TAsset)))
             {
-                Debug.LogError($"[ScriptableDataManager] {typeof(TAsset).Name} 은 단일 에셋으로 이미 등록되어 있습니다. 그룹: {groupName}");
+                FixedDataLog.ErrorScriptable($"{typeof(TAsset).Name} 은 단일 에셋으로 이미 등록되어 있습니다. 그룹: {groupName}");
                 RejectGroup(groupName);
                 return null;
             }
@@ -286,53 +300,6 @@ namespace FixedData.Scriptable
             SingleAssetStore<TAsset> created = new SingleAssetStore<TAsset>();
             _singleStores.Add(typeof(TAsset), created);
             return created;
-        }
-
-        private static void LogStoreConflict(IKeyedAssetStore existing, Type assetType, Type keyType, bool expectMulti, string groupName)
-        {
-            if (existing.KeyType != keyType)
-            {
-                Debug.LogError($"[ScriptableDataManager] {assetType.Name} 은 키 타입 {existing.KeyType.Name} 으로 등록되어 있습니다. 그룹: {groupName}");
-                return;
-            }
-
-            if (existing.IsMulti != expectMulti)
-            {
-                string kind = existing.IsMulti ? "다중 키" : "단일 키";
-                Debug.LogError($"[ScriptableDataManager] {assetType.Name} 은 {kind}으로 등록되어 있습니다. 그룹: {groupName}");
-            }
-        }
-
-        private static void LogLookupMismatch(HashSet<Type> logged, IKeyedAssetStore store, Type assetType, bool multi)
-        {
-            if (!logged.Add(assetType))
-            {
-                return;
-            }
-
-            if (store.IsMulti != multi)
-            {
-                string message = store.IsMulti
-                    ? $"[ScriptableDataManager] {assetType.Name} 은 다중 키 그룹입니다. TryGetAll 을 사용합니다."
-                    : $"[ScriptableDataManager] {assetType.Name} 은 단일 키 그룹입니다. TryGet 을 사용합니다.";
-                Debug.LogError(message);
-                return;
-            }
-
-            Debug.LogError($"[ScriptableDataManager] {assetType.Name} 의 키 타입은 {store.KeyType.Name} 입니다.");
-        }
-
-        private static void LogSingleLookupMismatch(HashSet<Type> logged, IKeyedAssetStore store, Type assetType)
-        {
-            if (!logged.Add(assetType))
-            {
-                return;
-            }
-
-            string message = store.IsMulti
-                ? $"[ScriptableDataManager] {assetType.Name} 은 다중 키 그룹입니다. TryGetAll 을 사용합니다."
-                : $"[ScriptableDataManager] {assetType.Name} 은 단일 키 그룹입니다. TryGet 을 사용합니다.";
-            Debug.LogError(message);
         }
     }
 }

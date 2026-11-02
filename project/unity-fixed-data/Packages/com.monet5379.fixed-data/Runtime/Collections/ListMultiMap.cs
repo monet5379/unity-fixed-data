@@ -3,7 +3,6 @@ using System.Collections.Generic;
 
 namespace FixedData
 {
-    [Serializable]
     internal class ListMultiMap<TKey, TValue>
     {
         private readonly Dictionary<TKey, List<TValue>> storage = new();

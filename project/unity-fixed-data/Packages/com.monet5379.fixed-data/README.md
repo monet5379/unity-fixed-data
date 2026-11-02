@@ -5,6 +5,7 @@
 ## 요구 사항
 
 - Unity **6000.3** 이상
+- **`com.unity.nuget.newtonsoft-json`** — JSON 시트 역직렬화 (`package.json`에 선언됨. Package Manager가 함께 설치한다)
 
 ## 설치
 
@@ -18,18 +19,24 @@
 
 패키지는 JSON 배열을 읽어 키로 저장한다.
 
-- **`JsonDataManager`** — `Register` / `RegisterMulti` 로 시트를 등록하고 `Load` 한다. 조회는 `TryGet`, `TryGetAll`, `GetValues`.
+- **`JsonDataManager`** — `Register` / `RegisterMulti` 로 시트를 등록하고 `Load` 한다. `Load`는 오류 로그가 없으면 `true`, 있으면 `false`이다. 조회는 `TryGet`, `TryGetAll`, `GetValues`.
 - **`IJsonSheetSource`** — 시트 파일명(`StringItem.json` 등) → JSON 텍스트 (Addressables·Resources 등에서 구현)
 - **`IData<TKey>`** — `GetKey`, `ParseData`, `OnLoadData`
 
-한 행 타입은 단일 키 저장소와 다중 키 저장소 중 하나만 쓴다. 같은 단일 키 타입의 시트는 한 저장소로 합쳐진다. 중복 키는 등록을 거부한다.
+한 행 타입은 단일 키 저장소와 다중 키 저장소 중 하나만 쓴다. 같은 단일 키 타입의 시트는 한 저장소로 합쳐진다. 중복 키는 등록을 거부한다. 시트 JSON이 **빈 배열 `[]`** 이면 행이 없는 정상 상태로 본다.
+
+**IL2CPP / 코드 스트리핑:** 역직렬화되는 행 타입은 런타임에 유지되어야 한다. 행 클래스에 `[Preserve]`( `UnityEngine.Scripting` )를 붙이거나, 프로젝트에 `link.xml`로 타입을 보존한다.
 
 ```csharp
 JsonDataManager data = new JsonDataManager();
 data.Register<string, StringData>("String");
 data.Register<string, StringData>("StringItem");
 data.RegisterMulti<string, DialogueStringData>("StringDialogue");
-data.Load(sheetSource);
+
+if (!data.Load(sheetSource))
+{
+    // Load 중 오류 로그가 있었다
+}
 
 if (data.TryGet("SomeKey", out StringData row))
 {
@@ -41,7 +48,7 @@ if (data.TryGet("SomeKey", out StringData row))
 
 이미 로드된 `ScriptableObject` 를 그룹 이름으로 모아 키로 저장한다.
 
-- **`ScriptableDataManager`** — `Register` / `RegisterMulti` / `RegisterSingle` 로 그룹을 등록하고 `Load` 한다. 조회는 `TryGet`, `TryGetAll`, `GetValues`, `TryGetSingle`.
+- **`ScriptableDataManager`** — `Register` / `RegisterMulti` / `RegisterSingle` 로 그룹을 등록하고 `Load` 한다. `Load`는 오류 로그가 없으면 `true`, 있으면 `false`이다. 조회는 `TryGet`, `TryGetAll`, `GetValues`, `TryGetSingle`.
 - **`IScriptableAssetSource`** — 그룹 이름 → 에셋 배열 (Addressables·Resources 등에서 구현)
 - **`IScriptableAsset<TKey>`** — `GetKey`, `OnLoadData`
 - **`IScriptableCatalogAsset`** — 키 없는 단일 에셋용 `OnLoadData`
@@ -53,7 +60,11 @@ ScriptableDataManager data = new ScriptableDataManager();
 data.Register<int, BuffAsset>("Buff");
 data.RegisterMulti<int, SkillAnimationAsset>("SkillAnimation");
 data.RegisterSingle<GameDefineAsset>("GameDefine");
-data.Load(assetSource);
+
+if (!data.Load(assetSource))
+{
+    // Load 중 오류 로그가 있었다
+}
 
 if (data.TryGet(buffId, out BuffAsset buff))
 {
