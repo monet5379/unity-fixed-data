@@ -1,0 +1,59 @@
+# ===== 로그 파일 =====
+logs/
+*.log
+
+# ===== OS =====
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.lnk
+
+# ===== IDE =====
+.vscode/
+.idea/
+.gradle/
+ExportedObj/
+.consulo/
+*.sln
+*.suo
+*.csproj
+*.unityproj
+*.user
+*.userprefs
+*.tmp
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.csproj.DotSettings.user
+
+# Visual Studio / Cursor multi-root workspace
+.vs/
+*.code-workspace
+
+# ===== 빌드 툴 산출물 =====
+bin/
+obj/
+dist/
+out/
+.ua
+
+# ===== 패키지 아카이브 =====
+*.tgz
+
+# ===== Cursor Canvas (런타임 sidecar) =====
+docs/_cursor/canvas/*.canvas.data.json
+docs/_cursor/canvas/*.canvas.status.json
+docs/_cursor/canvas/node_modules/
+
+project/unity-fixed-data/Builds
+
+docs/.obsidian
+project/unity-fixed-data/ProfilerCaptures
