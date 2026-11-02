@@ -14,7 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: Scriptable
   m_GUID: 4db63fdb38787354c909a360950e4bf3
-  m_SerializeEntries: []
+  m_SerializeEntries:
+  - m_GUID: d7d4a589f59375949a0946a916b65392
+    m_Address: Assets/Addressables/Scriptable/DemoItem.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scriptable
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dc74886c57fbe6e4e9328f40d06da5ac
+    m_Address: Assets/Addressables/Scriptable/DemoDefine.asset
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - Scriptable
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: ed0daee1df836254eb703a8d384db600, type: 2}
   m_SchemaSet:
