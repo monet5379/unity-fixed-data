@@ -9,10 +9,10 @@
 **Package Manager → Install package from git URL:**
 
 ```text
-https://github.com/monet5379/unity-fixed-data.git?path=/project/unity-fixed-data/Packages/com.monet5379.fixed-data#main
+https://github.com/monet5379/unity-fixed-data.git?path=/project/unity-fixed-data/Packages/com.monet5379.fixed-data#v0.1.0
 ```
 
-릴리스 태그가 있으면 `#v0.1.0`처럼 pin한다.
+릴리스 태그로 버전을 고정한다. 개발 중인 최신 코드가 필요하면 `#main`을 쓴다.
 
 ### 로컬 임베디드
 
