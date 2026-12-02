@@ -14,7 +14,7 @@ profile: personal
 
 ## 프로젝트 개요
 
-- **목적:** 게임 **고정 데이터**(밸런스·설정 등)를 다루는 Unity UPM 패키지 — API·스키마는 README·Architecture에서 확정한다
+- **목적:** 게임 **고정 데이터**(밸런스·설정 등)를 다루는 Unity UPM 패키지 — API·스키마는 README에서 확정한다
 - **Git 루트:** 이 저장소 최상단
 - **Unity:** `project/unity-fixed-data/` (개발용 프로젝트·Test Runner·놀이터)
 
@@ -24,7 +24,6 @@ profile: personal
 unity-fixed-data/
 ├── AGENTS.md
 ├── README.md
-├── docs/architecture/
 └── project/unity-fixed-data/
     ├── Packages/com.monet5379.fixed-data/   ← 패키지 소스 (정본)
     └── Assets/Demo/                         ← 놀이터. 비설치
@@ -34,7 +33,10 @@ unity-fixed-data/
 
 ## 에이전트가 지킬 것
 
-- Kit **common** + **personal** (README 계약 + `docs/architecture/`; Plan·Optimization·ADR는 요청 시만).
+- Kit **common** + **personal**. Plan·Optimization은 요청 시만.
+- **문서는 README와 AGENTS.md만** 둔다 (패키지 README · CHANGELOG 포함). Architecture·Overview 문서는 만들지 않는다 (Kit personal 대비 override). 용어집·ADR은 사용자가 요청할 때만.
+- 외부 사이트 링크와 회사·타이틀 이름을 문서에 쓰지 않는다.
+- 공개 API · 스키마 · 불변조건이 바뀌면 README «불변조건» · «동작»을 먼저 고친다. asmdef · 폴더를 추가하면 README «동작» 표도 고친다.
 - `.meta` 생성·수정·삭제 금지. `ThirdParty/` · `Plugins/` 직접 수정 금지.
 - `Assets/Demo`는 출시·설치 필수 경로로 취급하지 않는다.
 - C# 변경 후 관련 **asmdef 컴파일** 확인 (Unity batch는 Shell에서 실행하지 않음).
